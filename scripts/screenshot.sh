@@ -1,0 +1,103 @@
+#!/bin/bash
+# 架空の予定（デモデータ）で AttentionBar を起動し、メニューバーの項目とポップアップを撮影する（#83）。
+#
+# 使い方:
+#   scripts/screenshot.sh [出力先ディレクトリ]      # 既定: build/screenshots
+#   SCREENSHOT_LANG=en scripts/screenshot.sh       # 英語の画面（既定: ja）
+#
+# 前提:
+#   - このスクリプトを実行するアプリ（ターミナルなど）に「画面収録」の許可がある
+#     （システム設定 → プライバシーとセキュリティ → 画面収録とシステムオーディオ録音）
+#   - 配布版・Debug ビルドの AttentionBar を終了しておく（メニューバーに 2 つ並ぶため）
+#
+# 流れ: Debug ビルド → `-DemoData YES` で起動 → メニューバーの項目をクリックしてもらう
+#       → ポップアップが開いたのを検知して撮影 → デモを終了する
+#
+# 出力:
+#   popup.png    ポップアップのウインドウ（影つき）
+#   screen.png   ポップアップの左右の範囲を画面の上端まで伸ばした範囲（メニューバーの項目を含む。周りの余白つき）
+#
+# メニューバーの項目だけは撮らない。macOS 27 では項目がアプリのウインドウとして見えず、
+# 位置を知るにはアクセシビリティの許可が要るため。ポップアップは項目の真下に開くので、screen.png に項目が写る。
+# メインのディスプレイのメニューバーで撮る前提（ほかのディスプレイでは screen.png の範囲がずれる）。
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+OUT="${1:-build/screenshots}"
+LANG_CODE="${SCREENSHOT_LANG:-ja}"
+DERIVED=build
+APP="$DERIVED/Build/Products/Debug/AttentionBar.app"
+WAIT_SECONDS=60
+MARGIN=24
+
+if pgrep -f "AttentionBar.app/Contents/MacOS/AttentionBar" >/dev/null; then
+    echo "AttentionBar が起動中です。メニューバーのポップアップの「終了」で終了してから実行してください。" >&2
+    exit 1
+fi
+
+echo "==> Debug ビルド"
+xcodebuild build -project AttentionBar.xcodeproj -scheme AttentionBar -derivedDataPath "$DERIVED" -quiet
+
+# 指定したプロセスのウインドウを「番号 X Y 幅 高さ」で列挙する小さな道具。
+# ウインドウの番号と位置だけを読むので、画面収録の許可がなくても動く。
+TOOL_DIR="$(mktemp -d)"
+cat > "$TOOL_DIR/windows.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+
+let pid = Int32(CommandLine.arguments[1])!
+let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+for window in windows where (window[kCGWindowOwnerPID as String] as? Int32) == pid {
+    guard let number = window[kCGWindowNumber as String] as? Int,
+          let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
+    print(number, Int(bounds["X"]!), Int(bounds["Y"]!), Int(bounds["Width"]!), Int(bounds["Height"]!))
+}
+SWIFT
+xcrun swiftc -O -o "$TOOL_DIR/windows" "$TOOL_DIR/windows.swift"
+
+echo "==> デモデータで起動（言語: $LANG_CODE）"
+open -n "$APP" --args -DemoData YES -AppleLanguages "($LANG_CODE)"
+PID=""
+for _ in $(seq 1 20); do
+    PID="$(pgrep -n -f "$APP/Contents/MacOS/AttentionBar" || true)"
+    [ -n "$PID" ] && break
+    sleep 0.5
+done
+if [ -z "$PID" ]; then
+    echo "起動を確認できませんでした" >&2
+    exit 1
+fi
+trap 'kill "$PID" 2>/dev/null || true; rm -r "$TOOL_DIR"' EXIT
+
+# ポップアップは、デモのプロセスが持つウインドウのうち、いちばん大きいもの
+popup_window() { "$TOOL_DIR/windows" "$PID" | awk '$5 > 100 { print $4 * $5, $0 }' | sort -rn | head -1 | cut -d' ' -f2-; }
+
+echo ""
+echo "メニューバーの AttentionBar（📅）をクリックして、ポップアップを開いてください（${WAIT_SECONDS} 秒以内）。"
+echo "開いたら自動で撮影します。ポップアップの外はクリックしないでください。"
+POPUP=""
+for _ in $(seq 1 $((WAIT_SECONDS * 2))); do
+    POPUP="$(popup_window)"
+    [ -n "$POPUP" ] && break
+    sleep 0.5
+done
+if [ -z "$POPUP" ]; then
+    echo "ポップアップが開かれませんでした" >&2
+    exit 1
+fi
+# 開くアニメーションと、ボタンの描画が終わるのを待つ
+sleep 1
+POPUP="$(popup_window)"
+
+mkdir -p "$OUT"
+read -r P_ID P_X P_Y P_W P_H <<<"$POPUP"
+screencapture -x -l "$P_ID" "$OUT/popup.png"
+X=$(( P_X - MARGIN )); [ "$X" -lt 0 ] && X=0
+screencapture -x -R "$X,0,$(( P_W + MARGIN * 2 )),$(( P_Y + P_H + MARGIN ))" "$OUT/screen.png"
+
+echo ""
+echo "==> 保存しました: $OUT"
+ls -1 "$OUT"
+echo ""
+echo "撮影した画像に、デモ以外のウインドウやメニューバーの項目が写っていないか確認してください。"
