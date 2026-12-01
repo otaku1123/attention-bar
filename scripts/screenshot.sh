@@ -28,7 +28,7 @@ OUT="${1:-build/screenshots}"
 LANG_CODE="${SCREENSHOT_LANG:-ja}"
 DERIVED=build
 APP="$DERIVED/Build/Products/Debug/AttentionBar.app"
-WAIT_SECONDS=60
+WAIT_SECONDS=120
 MARGIN=24
 
 if pgrep -f "AttentionBar.app/Contents/MacOS/AttentionBar" >/dev/null; then
@@ -56,7 +56,7 @@ for window in windows where (window[kCGWindowOwnerPID as String] as? Int32) == p
 SWIFT
 xcrun swiftc -O -o "$TOOL_DIR/windows" "$TOOL_DIR/windows.swift"
 
-echo "==> デモデータで起動（言語: $LANG_CODE）"
+echo "==> デモデータで起動（言語: ${LANG_CODE}）"
 open -n "$APP" --args -DemoData YES -AppleLanguages "($LANG_CODE)"
 PID=""
 for _ in $(seq 1 20); do
@@ -76,6 +76,8 @@ popup_window() { "$TOOL_DIR/windows" "$PID" | awk '$5 > 100 { print $4 * $5, $0 
 echo ""
 echo "メニューバーの AttentionBar（📅）をクリックして、ポップアップを開いてください（${WAIT_SECONDS} 秒以内）。"
 echo "開いたら自動で撮影します。ポップアップの外はクリックしないでください。"
+# 実行の仕方によっては、上の案内が終わるまで表示されないため、音でも知らせる
+afplay /System/Library/Sounds/Glass.aiff 2>/dev/null &
 POPUP=""
 for _ in $(seq 1 $((WAIT_SECONDS * 2))); do
     POPUP="$(popup_window)"
@@ -83,7 +85,11 @@ for _ in $(seq 1 $((WAIT_SECONDS * 2))); do
     sleep 0.5
 done
 if [ -z "$POPUP" ]; then
-    echo "ポップアップが開かれませんでした" >&2
+    echo "ポップアップが開かれませんでした（デモの PID: ${PID}）" >&2
+    echo "PID ${PID} のウインドウ（番号 X Y 幅 高さ）:" >&2
+    "$TOOL_DIR/windows" "$PID" >&2 || true
+    echo "起動中の AttentionBar:" >&2
+    pgrep -lf "AttentionBar.app/Contents/MacOS/AttentionBar" >&2 || true
     exit 1
 fi
 # 開くアニメーションと、ボタンの描画が終わるのを待つ
@@ -97,7 +103,7 @@ X=$(( P_X - MARGIN )); [ "$X" -lt 0 ] && X=0
 screencapture -x -R "$X,0,$(( P_W + MARGIN * 2 )),$(( P_Y + P_H + MARGIN ))" "$OUT/screen.png"
 
 echo ""
-echo "==> 保存しました: $OUT"
+echo "==> 保存しました: ${OUT}"
 ls -1 "$OUT"
 echo ""
 echo "撮影した画像に、デモ以外のウインドウやメニューバーの項目が写っていないか確認してください。"
