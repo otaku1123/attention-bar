@@ -4,6 +4,10 @@
 # 使い方:
 #   scripts/screenshot.sh [出力先ディレクトリ]      # 既定: build/screenshots
 #   SCREENSHOT_LANG=en scripts/screenshot.sh       # 英語の画面（既定: ja）
+#   SCREENSHOT_BACKDROP=#202830 scripts/screenshot.sh   # 背景の色（既定: #6F87A6。none で背景を置かない）
+#
+# 撮影の間だけ、メインのディスプレイ全体を単色のウインドウで覆う。メニューバーとポップアップは半透明で、
+# 壁紙やほかのウインドウが透けるため。壁紙などの設定は変えない。
 #
 # 前提:
 #   - このスクリプトを実行するアプリ（ターミナルなど）に「画面収録」の許可がある
@@ -26,6 +30,7 @@ cd "$(dirname "$0")/.."
 
 OUT="${1:-build/screenshots}"
 LANG_CODE="${SCREENSHOT_LANG:-ja}"
+BACKDROP="${SCREENSHOT_BACKDROP:-#6F87A6}"
 DERIVED=build
 APP="$DERIVED/Build/Products/Debug/AttentionBar.app"
 WAIT_SECONDS=120
@@ -56,6 +61,42 @@ for window in windows where (window[kCGWindowOwnerPID as String] as? Int32) == p
 SWIFT
 xcrun swiftc -O -o "$TOOL_DIR/windows" "$TOOL_DIR/windows.swift"
 
+# 背景にする単色のウインドウ。マウスの操作は素通りさせ、ポップアップ（より上のレベル）の下に置く。
+cat > "$TOOL_DIR/backdrop.swift" <<'SWIFT'
+import AppKit
+
+let hex = CommandLine.arguments[1].trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+guard hex.count == 6, let value = UInt32(hex, radix: 16) else {
+    FileHandle.standardError.write("背景の色は #RRGGBB で指定してください\n".data(using: .utf8)!)
+    exit(1)
+}
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+// screens.first はメニューバーのあるメインのディスプレイ
+let screen = NSScreen.screens.first!
+let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+window.backgroundColor = NSColor(
+    srgbRed: CGFloat((value >> 16) & 0xFF) / 255,
+    green: CGFloat((value >> 8) & 0xFF) / 255,
+    blue: CGFloat(value & 0xFF) / 255,
+    alpha: 1
+)
+window.level = .floating
+window.ignoresMouseEvents = true
+window.collectionBehavior = [.canJoinAllSpaces, .stationary]
+window.orderFrontRegardless()
+app.run()
+SWIFT
+BACKDROP_PID=""
+if [ "$BACKDROP" != "none" ]; then
+    xcrun swiftc -O -o "$TOOL_DIR/backdrop" "$TOOL_DIR/backdrop.swift"
+    "$TOOL_DIR/backdrop" "$BACKDROP" &
+    BACKDROP_PID=$!
+    disown "$BACKDROP_PID"  # 終了させたときの「Terminated」の表示を出さない
+    # 背景を置いてから起動・撮影する。失敗しても撮影は続けられるよう、ここでは止めない
+    trap 'kill "$BACKDROP_PID" 2>/dev/null || true; rm -r "$TOOL_DIR"' EXIT
+fi
+
 echo "==> デモデータで起動（言語: ${LANG_CODE}）"
 open -n "$APP" --args -DemoData YES -AppleLanguages "($LANG_CODE)"
 PID=""
@@ -68,7 +109,7 @@ if [ -z "$PID" ]; then
     echo "起動を確認できませんでした" >&2
     exit 1
 fi
-trap 'kill "$PID" 2>/dev/null || true; rm -r "$TOOL_DIR"' EXIT
+trap 'kill "$PID" 2>/dev/null || true; [ -n "$BACKDROP_PID" ] && kill "$BACKDROP_PID" 2>/dev/null; rm -r "$TOOL_DIR"' EXIT
 
 # ポップアップは、デモのプロセスが持つウインドウのうち、いちばん大きいもの
 popup_window() { "$TOOL_DIR/windows" "$PID" | awk '$5 > 100 { print $4 * $5, $0 }' | sort -rn | head -1 | cut -d' ' -f2-; }
