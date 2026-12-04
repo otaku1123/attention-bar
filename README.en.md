@@ -2,61 +2,52 @@
 
 [日本語](README.md)
 
-A macOS menu bar app that shows what needs your attention right now. It picks the most important item from your Calendar and Reminders, shows it in the menu bar, and lists the next few in a popup.
+A Mac menu bar app that shows how much time is left until your next meeting or reminder. It picks the one thing that needs your attention from Calendar and Reminders, shows it in the menu bar, and lists what comes next when you click it.
 
-- Requires macOS 13 or later
-- No third-party libraries (SwiftUI / EventKit / ServiceManagement)
-- No network access. Calendar and Reminders are read locally on your Mac ([Privacy Policy](PRIVACY.md))
+<img src="docs/images/menu-bar-popup-ja.png" width="308" alt="The menu bar shows a meeting with 28 minutes left. Below it, the popup shows the current item (a weekly meeting from 10:20 to 11:05, followed by a 1on1 at 11:05) and the upcoming items: a 1on1, a reminder to submit expenses, and a document review">
+
+<sub>Example with fictional events, shown in the Japanese UI. The app switches to English when your Mac is set to a language other than Japanese.</sub>
+
+- macOS 13 or later, free (MIT License)
+- No network access. Calendar and Reminders are read only on your Mac ([Privacy Policy](PRIVACY.md))
 - English and Japanese, following your macOS language setting
 
 ## Features
 
-- Always shows the time until your next event or reminder in the menu bar (e.g. `📅 Next in 12m`)
-  - During a meeting of up to 2 hours, shows the time left until it ends (e.g. `📅 Weekly sync… 27m left`). If another meeting starts right after, the popup tells you
-- Click to see the top items in priority order
-  - Join a meeting with one click when the event has a meeting URL (Zoom, Google Meet, Microsoft Teams, Webex, Slack huddles, and more), or open the event in Calendar when it does not
-  - Mark reminders as done, snooze them (in 1 hour, this evening, or tomorrow morning), or hide events you don't need to see
-- Notifies you 5 minutes before an event starts (configurable), and alerts you on top of other windows at the start time with a panel or a full-screen overlay (optionally 30 seconds to 2 minutes early)
-- Choose what the menu bar shows (title and time, time only, or icon only), which calendars to show, how far ahead to look, when to notify, and whether to launch at login
+- **Time left, always in the menu bar**: shows `📅 Next in 12m`, or `📅 Weekly sync… 27m left` during a meeting. If another meeting starts right after, the popup tells you
+- **Join meetings in one click**: opens Zoom, Google Meet, Microsoft Teams, Webex, Slack huddle links and more. Events without a link open in Calendar
+- **Never miss the start**: notifies you 5 minutes before (configurable), and at the start time (or 30 seconds to 2 minutes early) shows a panel on top of other windows or a full-screen alert
+- **Handle reminders on the spot**: mark them as done or snooze them (in 1 hour, this evening, or tomorrow morning). Hide events you don't need to see
 
 ## Installation
 
-1. Download the latest `AttentionBar-<version>.zip` from [Releases](https://github.com/otaku1123/attention-bar/releases) and double-click it to unzip
-2. Move `AttentionBar.app` to `/Applications` and open it
+1. Download `AttentionBar-<version>.zip` from [Releases](https://github.com/otaku1123/attention-bar/releases/latest) and double-click it to unzip
+2. Move `AttentionBar.app` to your Applications folder and open it
 3. Allow access to Calendars and Reminders
-4. To start it automatically, open Settings from the popup and turn on "Launch at Login" (after moving the app to `/Applications`)
 
-The app is signed with a Developer ID and notarized by Apple, so it opens without Gatekeeper warnings.
+The app is notarized by Apple, so it opens without warnings.
+
+## Usage
+
+- Click 📅 in the menu bar to see what's next and what comes after
+  - **Open**: opens the meeting link, or the event in Calendar
+  - **Hide**: stops showing that event in the menu bar and the list
+  - For reminders, use **Mark as Done** and **Later** (snooze)
+- Open **Settings…** in the popup to change:
+  - What the menu bar shows (title and time, time only, or icon only)
+  - Which calendars to show and how far ahead to look
+  - When to notify before an event, and how to alert you at the start time (panel, full screen, or off)
+  - Launch at Login (move the app to the Applications folder first)
+
+If the menu bar item is not visible, the menu bar is out of space and macOS is hiding it. Hold ⌘ and drag the item to the right, near the clock.
+
+## Feedback
 
 Please report bugs and requests in [Issues](https://github.com/otaku1123/attention-bar/issues).
 
-## Troubleshooting
+## For developers
 
-| Symptom | What to do |
-|---|---|
-| Permission changes in System Settings don't take effect | Restart the app |
-| The menu bar item disappears, e.g. during a meeting | The menu bar is out of space and macOS hides items from the left. Hold ⌘ and drag the item to the right (near the clock), or quit menu bar apps you don't need |
-| "Apple could not verify…" on another Mac | Make sure the app came from the Releases zip. Check with `spctl --assess --type execute --verbose /Applications/AttentionBar.app` (it should say `Notarized Developer ID`) |
-
-## Development
-
-```bash
-open AttentionBar.xcodeproj
-```
-
-Run from Xcode, or build and test from the command line:
-
-```bash
-xcodebuild build -project AttentionBar.xcodeproj -scheme AttentionBar -derivedDataPath build
-xcodebuild test  -project AttentionBar.xcodeproj -scheme AttentionBar -destination 'platform=macOS' -derivedDataPath build
-open build/Build/Products/Debug/AttentionBar.app
-```
-
-To check the English UI on a Japanese Mac, launch it with `open build/Build/Products/Debug/AttentionBar.app --args -AppleLanguages '(en)'`.
-
-To take screenshots with fictional events, run `scripts/screenshot.sh` (`SCREENSHOT_LANG=en` for English) and click the 📅 menu bar item when prompted. The Debug build launched with `-DemoData YES` shows demo data instead of your calendars and reminders, and does not write to them or schedule notifications.
-
-Strings are in `AttentionBar/Localizable.xcstrings` (Japanese is the source language). Release, notarization, and TestFlight procedures are documented in the [Japanese README](README.md).
+Build, test, and release procedures are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (Japanese).
 
 ## License
 
