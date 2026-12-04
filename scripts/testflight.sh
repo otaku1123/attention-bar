@@ -1,7 +1,7 @@
 #!/bin/bash
 # AttentionBar を archive して App Store Connect（TestFlight）にアップロードする。
 #
-# 前提（初回のみ。手順は README.md を参照）
+# 前提（初回のみ。手順は docs/DEVELOPMENT.md を参照）
 #   - App Store Connect に Bundle ID com.otaku1123.AttentionBar のアプリを登録済み
 #   - Xcode → Settings → Accounts に Apple ID（Team 8F2U53RA9A）でサインイン済み
 #     （配布用の証明書・プロファイルは -allowProvisioningUpdates で自動作成される）

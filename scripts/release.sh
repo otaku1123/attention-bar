@@ -1,7 +1,7 @@
 #!/bin/bash
 # 配布用の AttentionBar.app を Developer ID で署名し、公証（Notarization）して zip にする。
 #
-# 前提（初回のみ。手順は README.md を参照）
+# 前提（初回のみ。手順は docs/DEVELOPMENT.md を参照）
 #   - キーチェーンに "Developer ID Application" 証明書がある
 #   - notarytool の認証情報をキーチェーンプロファイルに保存済み（既定名: AttentionBar-notary）
 #
@@ -16,7 +16,7 @@ BUILD_DIR="build/release"
 APP="$BUILD_DIR/Build/Products/Release/AttentionBar.app"
 
 if ! security find-identity -v -p codesigning | grep -q "Developer ID Application"; then
-    echo "error: Developer ID Application 証明書がキーチェーンにありません。README.md の「初回の準備」を参照してください。" >&2
+    echo "error: Developer ID Application 証明書がキーチェーンにありません。docs/DEVELOPMENT.md の「初回の準備」を参照してください。" >&2
     exit 1
 fi
 
