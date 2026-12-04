@@ -18,7 +18,7 @@ final class AttentionStore: ObservableObject {
     @Published private(set) var deniedSources: Set<AttentionSource> = []
     @Published private(set) var now = Date()
 
-    let settings = AppSettings()
+    let settings: AppSettings
     /// 架空の予定を表示するデモ（スクリーンショット用、#83）。カレンダー・リマインダー・設定には書き込まない。
     let isDemo: Bool
 
@@ -49,8 +49,22 @@ final class AttentionStore: ObservableObject {
         #endif
     }
 
+    /// デモ中の設定の保存先。実際の設定（UserDefaults.standard）とは別にし、起動のたびに空にする（#87）。
+    static let demoDefaultsSuiteName = "AttentionBar.demo"
+
+    /// デモでは、設定画面の変更や「非表示にした予定を戻す」が実際の設定に書き込まないよう、別の保存先を使う。
+    /// 毎回既定値から始まるので、スクリーンショットの見た目も利用者の設定に左右されない。
+    static func makeSettings(isDemo: Bool) -> AppSettings {
+        guard isDemo, let defaults = UserDefaults(suiteName: demoDefaultsSuiteName) else {
+            return AppSettings()
+        }
+        defaults.removePersistentDomain(forName: demoDefaultsSuiteName)
+        return AppSettings(defaults: defaults)
+    }
+
     init(isDemo: Bool = AttentionStore.launchedWithDemoData) {
         self.isDemo = isDemo
+        self.settings = AttentionStore.makeSettings(isDemo: isDemo)
         Task { await load() }
 
         service.observeChanges { [weak self] in
