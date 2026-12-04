@@ -54,6 +54,8 @@ open build/Build/Products/Debug/AttentionBar.app
 
 To check the English UI on a Japanese Mac, launch it with `open build/Build/Products/Debug/AttentionBar.app --args -AppleLanguages '(en)'`.
 
+To take screenshots with fictional events, run `scripts/screenshot.sh` (`SCREENSHOT_LANG=en` for English) and click the 📅 menu bar item when prompted. The Debug build launched with `-DemoData YES` shows demo data instead of your calendars and reminders, and does not write to them or schedule notifications.
+
 Strings are in `AttentionBar/Localizable.xcstrings` (Japanese is the source language). Release, notarization, and TestFlight procedures are documented in the [Japanese README](README.md).
 
 ## License

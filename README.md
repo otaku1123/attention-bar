@@ -46,6 +46,17 @@ open build/Build/Products/Debug/AttentionBar.app
 
 開発用ビルドは Apple Development 証明書（Team 8F2U53RA9A）で署名している。他の Mac では起動できないため、配布には次の手順を使う。
 
+### スクリーンショット（架空の予定）
+
+Debug ビルドに `-DemoData YES` を付けて起動すると、カレンダー・リマインダーの代わりに架空の予定を表示する。カレンダー・リマインダー・設定には書き込まず、通知も予約しない。
+
+```bash
+scripts/screenshot.sh                      # build/screenshots に popup.png・screen.png を保存
+SCREENSHOT_LANG=en scripts/screenshot.sh   # 英語の画面
+```
+
+前提：実行するターミナルに「画面収録」の許可があること、起動中の AttentionBar を終了しておくこと。スクリプトの指示が出たら、メニューバーの 📅 をクリックしてポップアップを開く（開いたのを検知して撮影する）。
+
 ## 配布用ビルド（Developer ID 署名 + 公証）
 
 ### 初回の準備

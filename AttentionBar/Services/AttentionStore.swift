@@ -19,10 +19,19 @@ final class AttentionStore: ObservableObject {
     @Published private(set) var now = Date()
 
     let settings = AppSettings()
+    /// 架空の予定を表示するデモ（スクリーンショット用、#83）。カレンダー・リマインダー・設定には書き込まない。
+    let isDemo: Bool
 
     private let calendarProvider = CalendarProvider()
     private let reminderProvider = ReminderProvider()
-    private lazy var service = AttentionService(providers: [calendarProvider, reminderProvider])
+    private lazy var service: AttentionService = {
+        #if DEBUG
+        if isDemo {
+            return AttentionService(providers: [DemoProvider()])
+        }
+        #endif
+        return AttentionService(providers: [calendarProvider, reminderProvider])
+    }()
     private let notifications = NotificationScheduler()
     private let startAlerts = StartAlertScheduler()
     private var settingsObserver: AnyCancellable?
@@ -31,7 +40,17 @@ final class AttentionStore: ObservableObject {
     private var tickTask: Task<Void, Never>?
     private var reloadTask: Task<Void, Never>?
 
-    init() {
+    /// Debug ビルドで `-DemoData YES` を付けて起動したときだけデモにする。Release ビルドでは常に false。
+    nonisolated static var launchedWithDemoData: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "DemoData")
+        #else
+        false
+        #endif
+    }
+
+    init(isDemo: Bool = AttentionStore.launchedWithDemoData) {
+        self.isDemo = isDemo
         Task { await load() }
 
         service.observeChanges { [weak self] in
@@ -89,6 +108,13 @@ final class AttentionStore: ObservableObject {
         calendarProvider.excludedCalendarIDs = settings.excludedCalendarIDs
         let result = await service.fetchItems(lookahead: settings.lookahead)
         now = Date()
+        // デモでは非表示の設定を書き換えず、通知・開始時刻のパネルも予約しない。
+        // 配布版と同じバンドル ID なので、予約すると配布版の予約済みの通知を消してしまう（#83）
+        if isDemo {
+            items = result.items
+            deniedSources = []
+            return
+        }
         settings.pruneHiddenEvents(now: now)
         // 非表示にした予定は、通知・開始時刻のパネルの対象からも外す
         items = result.items.filter { !($0.source == .calendar && settings.isHidden($0)) }
@@ -109,14 +135,14 @@ final class AttentionStore: ObservableObject {
 
     /// 予定を今回だけ表示しないようにする。設定の変更で再取得が走るが、それを待たずに一覧から消す。
     func hide(_ item: AttentionItem) {
-        guard item.source == .calendar else { return }
+        guard !isDemo, item.source == .calendar else { return }
         settings.hide(item)
         items.removeAll { $0.source == .calendar && settings.isHidden($0) }
     }
 
     /// リマインダーを完了にする。保存を待たずに一覧から消し、失敗したら取り直して元に戻す。
     func complete(_ item: AttentionItem) {
-        guard item.source == .reminder, let id = item.sourceID else { return }
+        guard !isDemo, item.source == .reminder, let id = item.sourceID else { return }
         items.removeAll { $0.source == .reminder && $0.sourceID == id }
         do {
             try reminderProvider.complete(id: id)
@@ -128,7 +154,7 @@ final class AttentionStore: ObservableObject {
 
     /// リマインダーの期限をずらす。保存後の変更通知で新しい期限のものを取り直すため、それまでは一覧から消しておく。
     func snooze(_ item: AttentionItem, _ option: SnoozeOption) {
-        guard item.source == .reminder, let id = item.sourceID else { return }
+        guard !isDemo, item.source == .reminder, let id = item.sourceID else { return }
         items.removeAll { $0.source == .reminder && $0.sourceID == id }
         do {
             try reminderProvider.snooze(id: id, to: option.date(from: Date()))
