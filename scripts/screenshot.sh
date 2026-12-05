@@ -5,6 +5,8 @@
 #   scripts/screenshot.sh [出力先ディレクトリ]      # 既定: build/screenshots
 #   SCREENSHOT_LANG=en scripts/screenshot.sh       # 英語の画面（既定: ja）
 #   SCREENSHOT_BACKDROP=#202830 scripts/screenshot.sh   # 背景の色（既定: #6F87A6。none で背景を置かない）
+#   SCREENSHOT_SCENE=start-alert scripts/screenshot.sh  # 開始時刻の全画面の知らせを撮る（既定: popup）
+#   SCREENSHOT_SCENE=start-alert-panel scripts/screenshot.sh  # 開始時刻のパネルの知らせを撮る
 #
 # 撮影の間だけ、メインのディスプレイ全体を単色のウインドウで覆う。メニューバーとポップアップは半透明で、
 # 壁紙やほかのウインドウが透けるため。壁紙などの設定は変えない。
@@ -20,6 +22,9 @@
 # 出力:
 #   popup.png    ポップアップのウインドウ（影つき）
 #   screen.png   ポップアップの左右の範囲を画面の上端まで伸ばした範囲（メニューバーの項目を含む。周りの余白つき）
+#   start-alert.png        （SCREENSHOT_SCENE=start-alert）全画面の知らせを出したメインのディスプレイ全体
+#   start-alert-panel.png  （SCREENSHOT_SCENE=start-alert-panel）パネルの知らせのウインドウ（影つき）
+#   知らせの 2 つはクリック不要。次の会議（1on1）を、今始まる予定として出す（`-DemoStartAlert`）。
 #
 # メニューバーの項目だけは撮らない。macOS 27 では項目がアプリのウインドウとして見えず、
 # 位置を知るにはアクセシビリティの許可が要るため。ポップアップは項目の真下に開くので、screen.png に項目が写る。
@@ -30,6 +35,13 @@ cd "$(dirname "$0")/.."
 
 OUT="${1:-build/screenshots}"
 LANG_CODE="${SCREENSHOT_LANG:-ja}"
+SCENE="${SCREENSHOT_SCENE:-popup}"
+case "$SCENE" in
+    popup) ALERT_ARGS=() ;;
+    start-alert) ALERT_ARGS=(-DemoStartAlert fullScreen) ;;
+    start-alert-panel) ALERT_ARGS=(-DemoStartAlert panel) ;;
+    *) echo "SCREENSHOT_SCENE は popup・start-alert・start-alert-panel のどれかです" >&2; exit 1 ;;
+esac
 BACKDROP="${SCREENSHOT_BACKDROP:-#6F87A6}"
 DERIVED=build
 APP="$DERIVED/Build/Products/Debug/AttentionBar.app"
@@ -42,7 +54,9 @@ if pgrep -f "AttentionBar.app/Contents/MacOS/AttentionBar" >/dev/null; then
 fi
 
 echo "==> Debug ビルド"
-xcodebuild build -project AttentionBar.xcodeproj -scheme AttentionBar -derivedDataPath "$DERIVED" -quiet
+# 撮影用のビルドはこの Mac で動かすだけなので、開発用の証明書がなくても作れるよう、ad hoc 署名にする
+xcodebuild build -project AttentionBar.xcodeproj -scheme AttentionBar -derivedDataPath "$DERIVED" -quiet \
+    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
 
 # 指定したプロセスのウインドウを「番号 X Y 幅 高さ」で列挙する小さな道具。
 # ウインドウの番号と位置だけを読むので、画面収録の許可がなくても動く。
@@ -98,7 +112,7 @@ if [ "$BACKDROP" != "none" ]; then
 fi
 
 echo "==> デモデータで起動（言語: ${LANG_CODE}）"
-open -n "$APP" --args -DemoData YES -AppleLanguages "($LANG_CODE)"
+open -n "$APP" --args -DemoData YES -AppleLanguages "($LANG_CODE)" ${ALERT_ARGS[@]+"${ALERT_ARGS[@]}"}
 PID=""
 for _ in $(seq 1 20); do
     PID="$(pgrep -n -f "$APP/Contents/MacOS/AttentionBar" || true)"
@@ -113,6 +127,39 @@ trap 'kill "$PID" 2>/dev/null || true; [ -n "$BACKDROP_PID" ] && kill "$BACKDROP
 
 # ポップアップは、デモのプロセスが持つウインドウのうち、いちばん大きいもの
 popup_window() { "$TOOL_DIR/windows" "$PID" | awk '$5 > 100 { print $4 * $5, $0 }' | sort -rn | head -1 | cut -d' ' -f2-; }
+
+if [ "$SCENE" != "popup" ]; then
+    # 知らせは起動後の最初の取得で出る。クリックは要らない
+    echo "==> 開始時刻の知らせを待っています"
+    ALERT=""
+    for _ in $(seq 1 40); do
+        ALERT="$(popup_window)"
+        [ -n "$ALERT" ] && break
+        sleep 0.5
+    done
+    if [ -z "$ALERT" ]; then
+        echo "知らせのウインドウが見つかりませんでした（デモの PID: ${PID}）" >&2
+        "$TOOL_DIR/windows" "$PID" >&2 || true
+        exit 1
+    fi
+    # 表示のアニメーションと描画が終わるのを待つ
+    sleep 1
+    ALERT="$(popup_window)"
+    mkdir -p "$OUT"
+    read -r A_ID _ <<<"$ALERT"
+    if [ "$SCENE" = "start-alert" ]; then
+        # 全画面の知らせはメニューバーと Dock も覆うので、メインのディスプレイ全体を撮る
+        screencapture -x -m "$OUT/start-alert.png"
+    else
+        screencapture -x -l "$A_ID" "$OUT/start-alert-panel.png"
+    fi
+    echo ""
+    echo "==> 保存しました: ${OUT}"
+    ls -1 "$OUT"
+    echo ""
+    echo "撮影した画像に、デモ以外のウインドウや通知が写っていないか確認してください。"
+    exit 0
+fi
 
 echo ""
 echo "メニューバーの AttentionBar（📅）をクリックして、ポップアップを開いてください（${WAIT_SECONDS} 秒以内）。"

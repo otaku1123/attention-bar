@@ -57,5 +57,20 @@ struct DemoProviderTests {
         #expect(titles.contains("Team sync"))
         #expect(!titles.contains("定例会議"))
     }
+
+    /// 開始時刻の知らせのスクリーンショット用：次の会議（URL あり）を、今始まる予定として出す。
+    @Test func startAlertShowsNextMeetingAsStartingNow() throws {
+        let demo = DemoProvider(now: base, language: "ja")
+        let item = try #require(AttentionStore.demoStartAlertItem(from: demo.items, now: base))
+        #expect(item.title == "1on1")
+        #expect(item.dueAt == base)
+        #expect(item.actionURL?.host == "example.com")
+        #expect(item.endAt == base.addingTimeInterval(30 * 60))
+    }
+
+    @Test func startAlertStyleIsOffUnlessRequested() {
+        // 引数なしの起動（テストの実行も同じ）では知らせを出さない
+        #expect(AttentionStore.demoStartAlertStyle == nil)
+    }
 }
 #endif

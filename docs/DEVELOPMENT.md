@@ -27,6 +27,8 @@ Debug ビルドに `-DemoData YES` を付けて起動すると、カレンダー
 ```bash
 scripts/screenshot.sh                      # build/screenshots に popup.png・screen.png を保存
 SCREENSHOT_LANG=en scripts/screenshot.sh   # 英語の画面
+SCREENSHOT_SCENE=start-alert scripts/screenshot.sh        # 開始時刻の全画面の知らせ（start-alert.png。クリック不要）
+SCREENSHOT_SCENE=start-alert-panel scripts/screenshot.sh  # 開始時刻のパネルの知らせ（start-alert-panel.png。クリック不要）
 ```
 
 前提：実行するターミナルに「画面収録」の許可があること、起動中の AttentionBar を終了しておくこと。スクリプトの指示が出たら、メニューバーの 📅 をクリックしてポップアップを開く（開いたのを検知して撮影する）。

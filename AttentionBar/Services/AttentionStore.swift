@@ -49,6 +49,31 @@ final class AttentionStore: ObservableObject {
         #endif
     }
 
+    #if DEBUG
+    /// デモで、開始時刻の知らせをすぐに出す（スクリーンショット用）。`-DemoData YES -DemoStartAlert fullScreen`（または `panel`）で起動する。
+    /// 知らせはアプリ内のパネルで、通知センターの予約は使わないため、配布版の予約には影響しない。
+    nonisolated static var demoStartAlertStyle: StartAlertStyle? {
+        UserDefaults.standard.string(forKey: "DemoStartAlert").flatMap(StartAlertStyle.init(rawValue:))
+    }
+
+    /// デモの知らせに出す予定。次に始まるカレンダーの予定を、今ちょうど始まる予定として扱う
+    /// （「予定の時刻です」の表示にするため。デモの予定は開始まで 25〜30 分あり、そのままだと「まもなく開始します」になる）。
+    nonisolated static func demoStartAlertItem(from items: [AttentionItem], now: Date) -> AttentionItem? {
+        guard let next = items.first(where: { $0.source == .calendar && $0.dueAt > now }) else { return nil }
+        let duration = next.endAt.map { $0.timeIntervalSince(next.dueAt) } ?? 30 * 60
+        return AttentionItem(
+            title: next.title,
+            dueAt: now,
+            priority: next.priority,
+            source: next.source,
+            actionURL: next.actionURL,
+            endAt: now.addingTimeInterval(duration)
+        )
+    }
+
+    private var demoStartAlertShown = false
+    #endif
+
     /// デモ中の設定の保存先。実際の設定（UserDefaults.standard）とは別にし、起動のたびに空にする（#87）。
     static let demoDefaultsSuiteName = "AttentionBar.demo"
 
@@ -127,6 +152,13 @@ final class AttentionStore: ObservableObject {
         if isDemo {
             items = result.items
             deniedSources = []
+            #if DEBUG
+            if !demoStartAlertShown, let style = Self.demoStartAlertStyle, style != .off,
+               let item = Self.demoStartAlertItem(from: items, now: now) {
+                demoStartAlertShown = true
+                startAlerts.showNow(item, style: style)
+            }
+            #endif
             return
         }
         settings.pruneHiddenEvents(now: now)
