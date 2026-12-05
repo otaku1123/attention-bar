@@ -61,6 +61,14 @@ final class StartAlertScheduler {
             }
     }
 
+    #if DEBUG
+    /// スクリーンショット用のデモで、予約せずにすぐ表示する。
+    func showNow(_ item: AttentionItem, style: StartAlertStyle) {
+        guard style != .off else { return }
+        panels.show(item, identifier: "demo.\(item.title)", fullScreen: style == .fullScreen)
+    }
+    #endif
+
     /// 少し早く起きた直後に再取得が走っても再予約しないよう、tasks からは消さない（次の schedule で片付く）。
     private func fire(_ plan: Plan) {
         guard Date().timeIntervalSince(plan.item.dueAt) <= Self.staleLimit else { return }
