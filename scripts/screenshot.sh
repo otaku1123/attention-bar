@@ -54,7 +54,9 @@ if pgrep -f "AttentionBar.app/Contents/MacOS/AttentionBar" >/dev/null; then
 fi
 
 echo "==> Debug ビルド"
-xcodebuild build -project AttentionBar.xcodeproj -scheme AttentionBar -derivedDataPath "$DERIVED" -quiet
+# 撮影用のビルドはこの Mac で動かすだけなので、開発用の証明書がなくても作れるよう、ad hoc 署名にする
+xcodebuild build -project AttentionBar.xcodeproj -scheme AttentionBar -derivedDataPath "$DERIVED" -quiet \
+    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
 
 # 指定したプロセスのウインドウを「番号 X Y 幅 高さ」で列挙する小さな道具。
 # ウインドウの番号と位置だけを読むので、画面収録の許可がなくても動く。
